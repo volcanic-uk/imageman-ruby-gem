@@ -107,4 +107,39 @@ RSpec.describe Volcanic::Imageman::Connection do
       it('raises S3SignedUrlError') { expect { subject }.to raise_error Volcanic::Imageman::S3SignedUrlError }
     end
   end
+
+  describe 'when the gem logs a retried call' do
+    let(:connection) { described_class.new }
+
+    before do
+      Volcanic::Imageman.configure.authentication = -> { 'TEST-TOKEN' }
+      connection.conn.builder.adapter :test, stubs
+    end
+
+    it 'logs the request and status lines without headers' do
+      stubs.get('/foobar') { raise Faraday::TimeoutError }
+      stubs.get('/foobar') do
+        [200, { 'Content-Type' => 'application/json' }, { ok: true }.to_json]
+      end
+
+      response = nil
+      logged = capture_stdout { response = connection.get('/foobar') }
+
+      expect(response.status).to eq(200)
+      expect(logged.scan('request: GET http://imageman-domain.com/foobar').size).to eq(2)
+      expect(logged.scan('response: Status 200').size).to eq(1)
+      %w(authorization bearer test-token user-agent x-request-id content-type application/json).each do |text|
+        expect(logged.downcase).not_to include(text)
+      end
+    end
+
+    def capture_stdout
+      original = $stdout
+      $stdout = StringIO.new
+      yield
+      $stdout.string
+    ensure
+      $stdout = original
+    end
+  end
 end

@@ -25,7 +25,7 @@ module Volcanic::Imageman
         conn.response :json, content_type: /\bjson$/, parser_options: { symbolize_names: true }
         conn.adapter Faraday.default_adapter
 
-        conn.use Faraday::Response::Logger
+        conn.use Faraday::Response::Logger, nil, headers: false
         conn.use Volcanic::Imageman::Middleware::UserAgent
         conn.use Volcanic::Imageman::Middleware::Authentication
         conn.use Volcanic::Imageman::Middleware::RequestId
